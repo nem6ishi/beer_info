@@ -123,19 +123,61 @@ def fetch_beers(
 
     elif mode == 'refresh':
         logger.info(f"\n📂 Loading batch of REFRESH beers (offset={offset})...")
-        query = supabase.table('beer_info_view') \
-            .select('url, name, untappd_url, stock_status, untappd_fetched_at') \
-            .not_.is_('untappd_url', 'null') \
-            .neq('stock_status', 'Sold Out')
-        if not (name_filter or force):
-            cutoff_date: str = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
-            query = query.or_(f'untappd_fetched_at.is.null,untappd_fetched_at.lt.{cutoff_date},untappd_beer_name.is.null')
-        if shop_filter:
-            query = query.eq('shop', shop_filter)
-        if name_filter:
-            query = query.ilike('name', f'%{name_filter}%')
-        res = query.order('untappd_fetched_at', desc=False, nullsfirst=True).limit(db_fetch_limit).offset(offset).execute()
-        return res.data or []
+
+        def _dedupe_by_untappd_url(items: List[Dict[str, Any]], seen: Set[str]) -> List[Dict[str, Any]]:
+            deduped: List[Dict[str, Any]] = []
+            for item in items:
+                u_url = item.get('untappd_url')
+                if u_url:
+                    if u_url in seen:
+                        continue
+                    seen.add(u_url)
+                deduped.append(item)
+            return deduped
+
+        seen_untappd_urls: Set[str] = set()
+        results: List[Dict[str, Any]] = []
+
+        # Priority 1: In-stock beers whose Untappd rating is still NULL (N/A, <10 ratings on Untappd)
+        # Refresh every 2 days (capped at half the batch so regular beers are never starved)
+        if not (name_filter or force) and offset == 0:
+            cutoff_na: str = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
+            na_query = supabase.table('beer_info_view') \
+                .select('url, name, untappd_url, stock_status, untappd_fetched_at, untappd_rating') \
+                .not_.is_('untappd_url', 'null') \
+                .neq('stock_status', 'Sold Out') \
+                .is_('untappd_rating', 'null') \
+                .or_(f'untappd_fetched_at.is.null,untappd_fetched_at.lt.{cutoff_na}')
+            if shop_filter:
+                na_query = na_query.eq('shop', shop_filter)
+            na_res = na_query.order('untappd_fetched_at', desc=False, nullsfirst=True).limit(db_fetch_limit).execute()
+            na_cap: int = max(1, db_fetch_limit // 2)
+            na_beers = _dedupe_by_untappd_url(na_res.data or [], seen_untappd_urls)[:na_cap]
+            # Keep only actually selected untappd_urls in seen_untappd_urls
+            seen_untappd_urls = {b['untappd_url'] for b in na_beers if b.get('untappd_url')}
+            if na_beers:
+                logger.info(f"  🎯 Prioritizing {len(na_beers)} N/A-rating beers (fetched >2d ago)")
+            results.extend(na_beers)
+
+        # Priority 2: Standard stale beers (5+ days since last fetch or missing beer_name)
+        remaining_slots: int = db_fetch_limit - len(results)
+        if remaining_slots > 0:
+            query = supabase.table('beer_info_view') \
+                .select('url, name, untappd_url, stock_status, untappd_fetched_at, untappd_rating') \
+                .not_.is_('untappd_url', 'null') \
+                .neq('stock_status', 'Sold Out')
+            if not (name_filter or force):
+                cutoff_date: str = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+                query = query.or_(f'untappd_fetched_at.is.null,untappd_fetched_at.lt.{cutoff_date},untappd_beer_name.is.null')
+            if shop_filter:
+                query = query.eq('shop', shop_filter)
+            if name_filter:
+                query = query.ilike('name', f'%{name_filter}%')
+            res = query.order('untappd_fetched_at', desc=False, nullsfirst=True).limit(db_fetch_limit).offset(offset).execute()
+            std_beers = _dedupe_by_untappd_url(res.data or [], seen_untappd_urls)[:remaining_slots]
+            results.extend(std_beers)
+
+        return results
 
     elif mode == 'retry-failures':
         logger.info(f"\n📂 Loading unresolved failures from untappd_search_failures (offset={offset})...")

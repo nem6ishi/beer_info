@@ -80,6 +80,7 @@ class UntappdEnricher:
         self.gemini_cache: Dict[str, str] = {}
         self.untappd_cache: Dict[str, Dict[str, Any]] = {}
         self.processed_this_run: Set[str] = set()
+        self.refreshed_untappd_urls_this_run: Set[str] = set()
         
         self.total_processed: int = 0
         self.total_success: int = 0
@@ -119,11 +120,19 @@ class UntappdEnricher:
             offset += len(raw_beers)
 
             # Filter out backoff URLs and already processed URLs without terminating prematurely
-            beers = [
-                b for b in raw_beers
-                if b.get('url') not in self.processed_this_run
-                and b.get('url') not in self.skip_urls_for_backoff
-            ]
+            beers = []
+            batch_seen_untappd: Set[str] = set()
+            for b in raw_beers:
+                p_url = b.get('url')
+                if p_url in self.processed_this_run or p_url in self.skip_urls_for_backoff:
+                    continue
+                if self.mode == 'refresh':
+                    u_url = b.get('untappd_url')
+                    if u_url:
+                        if u_url in self.refreshed_untappd_urls_this_run or u_url in batch_seen_untappd:
+                            continue
+                        batch_seen_untappd.add(u_url)
+                beers.append(b)
 
             remaining_capacity: int = limit - self.total_processed
             beers_to_process: List[Dict[str, Any]] = beers[:remaining_capacity]
@@ -164,6 +173,8 @@ class UntappdEnricher:
                         else:
                             result = await self._process_beer_missing(beer)
                     elif self.mode == 'refresh':
+                        if beer.get('untappd_url'):
+                            self.refreshed_untappd_urls_this_run.add(beer['untappd_url'])
                         result = await self._process_beer_refresh(beer)
                     
                     return result

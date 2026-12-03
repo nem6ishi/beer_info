@@ -192,4 +192,56 @@ def test_backoff_allows_weekly_retry_for_in_stock_but_not_sold_out():
         assert "https://shop.test/sold-out-old" in enricher.skip_urls_for_backoff
 
 
+def test_refresh_mode_prioritizes_na_ratings_and_dedupes_untappd_urls():
+    from backend.src.services.untappd.db_queries import fetch_beers
+
+    na_rows = [
+        {"url": "https://shop1/na1", "name": "NA 1", "untappd_url": "https://untappd.com/b/na/1", "untappd_rating": None},
+        {"url": "https://shop2/na1", "name": "NA 1 dup", "untappd_url": "https://untappd.com/b/na/1", "untappd_rating": None},
+        {"url": "https://shop1/na2", "name": "NA 2", "untappd_url": "https://untappd.com/b/na/2", "untappd_rating": None},
+        {"url": "https://shop1/na3", "name": "NA 3 over cap", "untappd_url": "https://untappd.com/b/na/3", "untappd_rating": None},
+    ]
+    std_rows = [
+        {"url": "https://shop1/na1", "name": "NA 1", "untappd_url": "https://untappd.com/b/na/1", "untappd_rating": None},
+        {"url": "https://shop1/std1", "name": "Std 1", "untappd_url": "https://untappd.com/b/std/1", "untappd_rating": 4.1},
+        {"url": "https://shop2/std1", "name": "Std 1 dup", "untappd_url": "https://untappd.com/b/std/1", "untappd_rating": 4.1},
+        {"url": "https://shop1/std2", "name": "Std 2", "untappd_url": "https://untappd.com/b/std/2", "untappd_rating": 3.9},
+    ]
+
+    class _FakeQuery:
+        def __init__(self, data):
+            self._data = data
+        def select(self, *a, **kw): return self
+        @property
+        def not_(self): return self
+        def is_(self, *a, **kw): return self
+        def neq(self, *a, **kw): return self
+        def or_(self, *a, **kw): return self
+        def eq(self, *a, **kw): return self
+        def ilike(self, *a, **kw): return self
+        def order(self, *a, **kw): return self
+        def limit(self, *a, **kw): return self
+        def offset(self, *a, **kw): return self
+        def execute(self): return MagicMock(data=self._data)
+
+    call_idx = {"i": 0}
+    def _table(_name):
+        idx = call_idx["i"]
+        call_idx["i"] += 1
+        return _FakeQuery(na_rows if idx == 0 else std_rows)
+
+    mock_sb = MagicMock()
+    mock_sb.table.side_effect = _table
+
+    # db_fetch_limit=4 -> na_cap=2 (na/1, na/2) + std (std/1, std/2), all deduped by untappd_url
+    beers = fetch_beers(mock_sb, mode="refresh", offset=0, db_fetch_limit=4)
+    assert [b["untappd_url"] for b in beers] == [
+        "https://untappd.com/b/na/1",
+        "https://untappd.com/b/na/2",
+        "https://untappd.com/b/std/1",
+        "https://untappd.com/b/std/2",
+    ]
+
+
+
 
