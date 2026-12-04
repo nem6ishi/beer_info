@@ -116,12 +116,14 @@ describe('lib/breweries', () => {
     });
 
     describe('fetchAvailableFilters', () => {
-        it('returns both styles and breweries in a single RPC call', async () => {
+        it('returns styles, breweries, and countries in a single RPC call', async () => {
             singleMock.mockResolvedValue({
                 data: {
                     styles: ['IPA', 'Stout'],
                     breweries: [
-                        { name: 'Brewery A', location: 'Japan', searchStr: 'Brewery A' }
+                        { name: 'Brewery A', location: 'Tokyo, Japan', searchStr: 'Brewery A' },
+                        { name: 'Brewery B', location: 'London, England', searchStr: 'Brewery B' },
+                        { name: 'Brewery C', location: 'Nagano, Japan', searchStr: 'Brewery C' }
                     ]
                 },
                 error: null
@@ -130,9 +132,13 @@ describe('lib/breweries', () => {
             const result = await fetchAvailableFilters(true);
 
             expect(result.styles).toEqual(['IPA', 'Stout']);
-            expect(result.breweries).toHaveLength(1);
+            expect(result.breweries).toHaveLength(3);
             expect(result.breweries[0].name).toBe('Brewery A');
             expect(result.breweries[0].flag).toBe('🇯🇵');
+            expect(result.countries).toEqual([
+                expect.objectContaining({ name: 'Japan', flag: '🇯🇵', count: 2 }),
+                expect.objectContaining({ name: 'United Kingdom', flag: '🇬🇧', count: 1 })
+            ]);
         });
 
         it('preserves RPC styles even when falling back to beer_info_view for breweries', async () => {

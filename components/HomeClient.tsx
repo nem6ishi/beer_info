@@ -7,15 +7,16 @@ import Pagination from './Pagination'
 import BeerFilters from './BeerFilters'
 import { useBeerFilters } from '../hooks/useBeerFilters'
 import { useBeerData } from '../hooks/useBeerData'
-import type { Beer, BreweryOption, StyleOption, BeersApiResponse } from '../types/beer'
+import type { Beer, BreweryOption, CountryOption, StyleOption, BeersApiResponse } from '../types/beer'
 
 interface HomeClientProps {
     initialData: BeersApiResponse;
     availableStyles: (string | StyleOption)[];
     availableBreweries: BreweryOption[];
+    availableCountries?: CountryOption[];
 }
 
-export default function HomeClient({ initialData, availableStyles, availableBreweries }: HomeClientProps) {
+export default function HomeClient({ initialData, availableStyles, availableBreweries, availableCountries = [] }: HomeClientProps) {
     const {
         searchInput,
         isFilterOpen,
@@ -86,6 +87,7 @@ export default function HomeClient({ initialData, availableStyles, availableBrew
                 <BeerFilters
                     shop={tempFilters.shop}
                     shopCounts={shopCounts}
+                    country_filter={tempFilters.country_filter || ''}
                     brewery_filter={tempFilters.brewery_filter}
                     style_filter={tempFilters.style_filter}
                     sort={sort}
@@ -93,6 +95,7 @@ export default function HomeClient({ initialData, availableStyles, availableBrew
                     isFilterOpen={isFilterOpen}
                     activeFilterCount={Array.from(searchParams.keys()).length}
                     tempFilters={tempFilters}
+                    availableCountries={availableCountries}
                     availableBreweries={availableBreweries}
                     availableStyles={availableStyles}
                     onMultiSelectChange={handleMultiSelectChange}

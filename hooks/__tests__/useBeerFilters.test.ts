@@ -45,6 +45,23 @@ describe('useBeerFilters', () => {
         expect(pushStateSpy).toHaveBeenCalledWith(null, '', expect.stringContaining('style_filter=IPA%7CStout'));
     });
 
+    it('should handle country_filter multi-select change and sync from params', () => {
+        const { result } = renderHook(() => useBeerFilters());
+
+        act(() => {
+            result.current.handleMultiSelectChange('country_filter', ['Japan', 'United States']);
+        });
+
+        expect(result.current.tempFilters.country_filter).toBe('Japan|United States');
+        expect(pushStateSpy).toHaveBeenCalledWith(null, '', expect.stringContaining('country_filter=Japan%7CUnited+States'));
+
+        currentSearchParams.set('country_filter', 'Germany');
+        act(() => {
+            result.current.syncFiltersFromParams();
+        });
+        expect(result.current.tempFilters.country_filter).toBe('Germany');
+    });
+
     it('should sync filters from params including product_type', () => {
         currentSearchParams.set('search', 'Test Beer');
         currentSearchParams.set('min_abv', '5');

@@ -1,44 +1,37 @@
 import { supabase } from './supabase'
-import type { BreweryOption, StyleOption } from '../types/beer'
+import { extractCountry, getCountryFlag } from './countries'
+import type { BreweryOption, CountryOption, StyleOption } from '../types/beer'
 
-export const getFlag = (location: string | null): string => {
-    if (!location) return '🏳️';
-    const loc = location.toLowerCase();
+export const getFlag = (location: string | null): string => getCountryFlag(location);
 
-    if (loc.includes('japan')) return '🇯🇵';
-    if (loc.includes('united states') || loc.includes('usa') || loc.includes('america')) return '🇺🇸';
-    if (loc.includes('canada')) return '🇨🇦';
-    if (loc.includes('united kingdom') || loc.includes('uk') || loc.includes('england') || loc.includes('scotland') || loc.includes('wales')) return '🇬🇧';
-    if (loc.includes('australia')) return '🇦🇺';
-    if (loc.includes('new zealand')) return '🇳🇿';
-    if (loc.includes('germany')) return '🇩🇪';
-    if (loc.includes('belgium')) return '🇧🇪';
-    if (loc.includes('france')) return '🇫🇷';
-    if (loc.includes('italy')) return '🇮🇹';
-    if (loc.includes('spain')) return '🇪🇸';
-    if (loc.includes('netherlands')) return '🇳🇱';
-    if (loc.includes('denmark')) return '🇩🇰';
-    if (loc.includes('norway')) return '🇳🇴';
-    if (loc.includes('sweden')) return '🇸🇪';
-    if (loc.includes('poland')) return '🇵🇱';
-    if (loc.includes('czech')) return '🇨🇿';
-    if (loc.includes('ireland')) return '🇮🇪';
-    if (loc.includes('china')) return '🇨🇳';
-    if (loc.includes('hong kong')) return '🇭🇰';
-    if (loc.includes('taiwan')) return '🇹🇼';
-    if (loc.includes('korea')) return '🇰🇷';
-    if (loc.includes('mexico')) return '🇲🇽';
-    if (loc.includes('brazil')) return '🇧🇷';
-    if (loc.includes('estonia')) return '🇪🇪';
-    if (loc.includes('latvia')) return '🇱🇻';
-    if (loc.includes('lithuania')) return '🇱🇹';
+function buildCountryOptions(locations: (string | null | undefined)[]): CountryOption[] {
+    const countryMap = new Map<string, CountryOption>();
 
-    return '🏳️';
+    for (const loc of locations) {
+        const country = extractCountry(loc);
+        if (!country) continue;
+        const existing = countryMap.get(country.name);
+        if (existing) {
+            existing.count += 1;
+        } else {
+            countryMap.set(country.name, {
+                name: country.name,
+                flag: country.flag,
+                count: 1,
+                searchStr: country.searchTerms
+            });
+        }
+    }
+
+    return Array.from(countryMap.values()).sort(
+        (a, b) => b.count - a.count || a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+    );
 }
 
 export interface AvailableFilters {
     styles: (string | StyleOption)[];
     breweries: BreweryOption[];
+    countries: CountryOption[];
 }
 
 // In-memory cache for fast repeated lookups (TTL: 5 minutes)
@@ -48,7 +41,7 @@ let cacheExpiry = 0;
 let inFlightFiltersPromise: Promise<AvailableFilters> | null = null;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
-async function fetchBreweriesFromView(): Promise<BreweryOption[]> {
+async function fetchBreweriesFromView(): Promise<{ breweries: BreweryOption[]; countries: CountryOption[] }> {
     const breweryMap = new Map<string, { name: string; location: string | null; searchTerms: Set<string> }>();
     const step = 1000;
     let offset = 0;
@@ -84,13 +77,17 @@ async function fetchBreweriesFromView(): Promise<BreweryOption[]> {
         offset += step;
     }
 
-    return Array.from(breweryMap.values())
+    const values = Array.from(breweryMap.values());
+    const breweries = values
         .map(b => ({
             name: b.name,
             flag: getFlag(b.location),
             searchStr: Array.from(b.searchTerms).join(' ')
         }))
         .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+    const countries = buildCountryOptions(values.map(b => b.location));
+
+    return { breweries, countries };
 }
 
 export async function fetchAvailableFilters(forceRefresh: boolean = false): Promise<AvailableFilters> {
@@ -127,7 +124,9 @@ export async function fetchAvailableFilters(forceRefresh: boolean = false): Prom
                         }))
                         .sort((a: BreweryOption, b: BreweryOption) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 
-                    const result: AvailableFilters = { styles: rpcStyles, breweries };
+                    const countries = buildCountryOptions(typedRpcData.breweries.map((b: any) => b.location));
+
+                    const result: AvailableFilters = { styles: rpcStyles, breweries, countries };
                     cachedFilters = result;
                     cachedBreweries = breweries;
                     cacheExpiry = Date.now() + CACHE_TTL_MS;
@@ -140,10 +139,11 @@ export async function fetchAvailableFilters(forceRefresh: boolean = false): Prom
 
         // Fallback: Paginated fetch from beer_info_view (avoids 1,000 row PostgREST limit)
         // Preserve styles obtained from RPC so the Style filter is never empty on fallback
-        const breweries = await fetchBreweriesFromView();
+        const { breweries, countries } = await fetchBreweriesFromView();
         const result: AvailableFilters = {
             styles: rpcStyles.length > 0 ? rpcStyles : (cachedFilters?.styles || []),
-            breweries
+            breweries,
+            countries
         };
         cachedFilters = result;
         cachedBreweries = breweries;

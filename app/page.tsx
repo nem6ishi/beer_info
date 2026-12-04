@@ -46,7 +46,7 @@ export default async function Page() {
         });
     }
 
-    const { styles, breweries } = filters;
+    const { styles, breweries, countries } = filters;
 
     const initialData = {
         beers: (beers as unknown as Beer[]) || [],
@@ -66,6 +66,7 @@ export default async function Page() {
                 initialData={initialData} 
                 availableStyles={styles} 
                 availableBreweries={breweries} 
+                availableCountries={countries}
             />
         </Suspense>
     )

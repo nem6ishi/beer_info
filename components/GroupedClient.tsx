@@ -7,15 +7,16 @@ import Pagination from './Pagination'
 import BeerFilters from './BeerFilters'
 import { useBeerFilters } from '../hooks/useBeerFilters'
 import { useBeerData } from '../hooks/useBeerData'
-import type { GroupedBeer, BreweryOption, StyleOption, GroupedBeersApiResponse } from '../types/beer'
+import type { GroupedBeer, BreweryOption, CountryOption, StyleOption, GroupedBeersApiResponse } from '../types/beer'
 
 interface GroupedClientProps {
     initialData: GroupedBeersApiResponse;
     availableStyles: (string | StyleOption)[];
     availableBreweries: BreweryOption[];
+    availableCountries?: CountryOption[];
 }
 
-export default function GroupedClient({ initialData, availableStyles, availableBreweries }: GroupedClientProps) {
+export default function GroupedClient({ initialData, availableStyles, availableBreweries, availableCountries = [] }: GroupedClientProps) {
     const {
         searchInput,
         isFilterOpen,
@@ -85,6 +86,7 @@ export default function GroupedClient({ initialData, availableStyles, availableB
                 <BeerFilters
                     shop={searchParams.get('shop') || ''}
                     shopCounts={shopCounts}
+                    country_filter={tempFilters.country_filter || ''}
                     brewery_filter={searchParams.get('brewery_filter') || ''}
                     style_filter={searchParams.get('style_filter') || ''}
                     sort={sort}
@@ -92,6 +94,7 @@ export default function GroupedClient({ initialData, availableStyles, availableB
                     isFilterOpen={isFilterOpen}
                     activeFilterCount={Array.from(searchParams.keys()).length}
                     tempFilters={tempFilters}
+                    availableCountries={availableCountries}
                     availableBreweries={availableBreweries}
                     availableStyles={availableStyles}
                     onMultiSelectChange={handleMultiSelectChange}

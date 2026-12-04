@@ -2,11 +2,12 @@ import React, { ChangeEvent } from 'react'
 import MultiSelectDropdown from './MultiSelectDropdown'
 import FilterSection from './filters/FilterSection'
 import RangeFilter from './filters/RangeFilter'
-import type { FilterState, SelectOption, BreweryOption, StyleOption } from '../types/beer'
+import type { FilterState, SelectOption, BreweryOption, CountryOption, StyleOption } from '../types/beer'
 
 interface BeerFiltersProps {
     shop: string;
     shopCounts: Record<string, number>;
+    country_filter?: string;
     brewery_filter: string;
     style_filter: string;
     sort: string;
@@ -14,6 +15,7 @@ interface BeerFiltersProps {
     isFilterOpen: boolean;
     activeFilterCount: number;
     tempFilters: FilterState;
+    availableCountries?: CountryOption[];
     availableBreweries: BreweryOption[];
     availableStyles: (string | StyleOption)[];
     onMultiSelectChange: (key: string, values: string[]) => void;
@@ -29,6 +31,7 @@ interface BeerFiltersProps {
 
 export default function BeerFilters({
     shop,
+    country_filter = '',
     brewery_filter,
     style_filter,
     sort,
@@ -36,6 +39,7 @@ export default function BeerFilters({
     isFilterOpen,
     activeFilterCount,
     tempFilters,
+    availableCountries = [],
     availableBreweries,
     availableStyles,
     onMultiSelectChange,
@@ -166,6 +170,23 @@ export default function BeerFilters({
                         selectedValues={shop ? shop.split('|') : []}
                         onChange={(vals) => onMultiSelectChange('shop', vals)}
                         placeholder="Select Stores"
+                    />
+                </FilterSection>
+
+                {/* Country Dropdown (Multi-select) */}
+                <FilterSection label="Country:">
+                    <MultiSelectDropdown
+                        options={availableCountries.map(c => ({
+                            label: `${c.name} (${c.count})`,
+                            value: c.name,
+                            flag: c.flag,
+                            count: c.count,
+                            searchStr: c.searchStr
+                        }))}
+                        selectedValues={country_filter ? country_filter.split('|') : []}
+                        onChange={(vals) => onMultiSelectChange('country_filter', vals)}
+                        placeholder="Select Countries"
+                        searchable={true}
                     />
                 </FilterSection>
 

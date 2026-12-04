@@ -34,6 +34,7 @@ export default async function GroupedPage({
             stock_filter: (searchParams.stock_filter as string) || null,
             product_type: (searchParams.product_type as string) || null,
             brewery_filter: (searchParams.brewery_filter as string) || null,
+            country_filter: (searchParams.country_filter as string) || null,
             untappd_status: (searchParams.untappd_status as string) || null,
             days: (searchParams.days as string) || null,
             only_sale: (searchParams.only_sale as string) || null
@@ -42,7 +43,7 @@ export default async function GroupedPage({
     ]);
 
     const { groupsData: groups, shopCounts, totalCount: count } = groupedRes;
-    const { styles, breweries } = filters;
+    const { styles, breweries, countries } = filters;
 
     const initialData = {
         groups: groups || [],
@@ -62,6 +63,7 @@ export default async function GroupedPage({
                 initialData={initialData} 
                 availableStyles={styles} 
                 availableBreweries={breweries} 
+                availableCountries={countries}
             />
         </Suspense>
     )

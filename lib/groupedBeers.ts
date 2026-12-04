@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { buildCountryOrFilter, getCountryLocationPatterns } from './countries'
 
 export interface GetGroupedBeersOptions {
     search: string;
@@ -15,6 +16,7 @@ export interface GetGroupedBeersOptions {
     stock_filter: string | null;
     product_type: string | null;
     brewery_filter: string | null;
+    country_filter?: string | null;
     untappd_status?: string | null;
     days?: string | null;
     only_sale?: string | null;
@@ -29,7 +31,7 @@ export async function getGroupedBeers(options: GetGroupedBeersOptions) {
     const {
         search, sort, page, limit, shop,
         min_abv, max_abv, min_ibu, max_ibu, min_rating,
-        style_filter, stock_filter, product_type, brewery_filter, untappd_status, days, only_sale
+        style_filter, stock_filter, product_type, brewery_filter, country_filter, untappd_status, days, only_sale
     } = options;
 
     const offset = (page - 1) * limit;
@@ -74,6 +76,12 @@ export async function getGroupedBeers(options: GetGroupedBeersOptions) {
         if (brewery_filter) {
             const breweries = brewery_filter.normalize('NFC').split('|').map(s => s.trim()).filter(Boolean);
             if (breweries.length > 0) q = q.in('brewery_name', breweries);
+        }
+
+        if (country_filter) {
+            const countries = country_filter.normalize('NFC').split('|').map(s => s.trim()).filter(Boolean);
+            const countryOrFilter = buildCountryOrFilter(countries);
+            if (countryOrFilter) q = q.or(countryOrFilter);
         }
 
         if (shop) {
@@ -153,8 +161,10 @@ export async function getGroupedBeers(options: GetGroupedBeersOptions) {
     const fetchShopCounts = async () => {
         const styles = style_filter ? style_filter.normalize('NFC').split('|').map(s => s.trim()).filter(Boolean) : null;
         const breweries = brewery_filter ? brewery_filter.normalize('NFC').split('|').map(s => s.trim()).filter(Boolean) : null;
+        const countries = country_filter ? country_filter.normalize('NFC').split('|').map(s => s.trim()).filter(Boolean) : [];
+        const countryPatterns = countries.length > 0 ? getCountryLocationPatterns(countries) : [];
 
-        return supabase.rpc('get_filtered_shop_counts', {
+        const baseRpcParams = {
             search_query: search || null,
             p_min_abv: min_abv ? parseFloat(min_abv) : null,
             p_max_abv: max_abv ? parseFloat(max_abv) : null,
@@ -166,7 +176,17 @@ export async function getGroupedBeers(options: GetGroupedBeersOptions) {
             p_brewery_filter: breweries && breweries.length > 0 ? breweries : null,
             p_product_type: product_type || null,
             p_untappd_status: untappd_status || null
-        });
+        };
+
+        if (countryPatterns.length > 0) {
+            const res = await supabase.rpc('get_filtered_shop_counts', {
+                ...baseRpcParams,
+                p_country_patterns: countryPatterns
+            });
+            if (!res.error) return res;
+        }
+
+        return supabase.rpc('get_filtered_shop_counts', baseRpcParams);
     };
 
     let groupsData: any[] = [];
@@ -238,6 +258,11 @@ export async function getGroupedBeers(options: GetGroupedBeersOptions) {
                     if (brewery_filter) {
                         const breweries = brewery_filter.normalize('NFC').split('|').map(s => s.trim()).filter(Boolean);
                         if (breweries.length > 0) q = q.in('brewery_name', breweries);
+                    }
+                    if (country_filter) {
+                        const countries = country_filter.normalize('NFC').split('|').map(s => s.trim()).filter(Boolean);
+                        const countryOrFilter = buildCountryOrFilter(countries);
+                        if (countryOrFilter) q = q.or(countryOrFilter);
                     }
                     if (product_type) {
                         q = q.eq('product_type', product_type);

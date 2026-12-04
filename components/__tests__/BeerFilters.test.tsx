@@ -94,4 +94,22 @@ describe('BeerFilters Unit Tests', () => {
         fireEvent.click(screen.getByText('全ストア (15)'));
         expect(handleMultiSelectChange).toHaveBeenCalledWith('shop', []);
     });
+
+    it('should render country dropdown and call onMultiSelectChange when selecting a country', () => {
+        const handleMultiSelectChange = vi.fn();
+        render(
+            <BeerFilters
+                {...defaultProps}
+                availableCountries={[
+                    { name: 'Japan', flag: '🇯🇵', count: 50, searchStr: '日本 JP' },
+                    { name: 'United States', flag: '🇺🇸', count: 30, searchStr: 'アメリカ USA' }
+                ]}
+                onMultiSelectChange={handleMultiSelectChange}
+            />
+        );
+
+        fireEvent.click(screen.getByText('Select Countries'));
+        fireEvent.click(screen.getByText('Japan (50)'));
+        expect(handleMultiSelectChange).toHaveBeenCalledWith('country_filter', ['Japan']);
+    });
 });

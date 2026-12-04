@@ -74,6 +74,14 @@ export interface StyleOption {
   count: number;
 }
 
+/** Country option derived from brewery locations. */
+export interface CountryOption {
+  name: string;
+  flag: string;
+  count: number;
+  searchStr?: string;
+}
+
 /** Filter state object. */
 export interface FilterState {
   min_abv: string;
@@ -84,6 +92,7 @@ export interface FilterState {
   stock_filter: string;
   untappd_status: string;
   shop: string;
+  country_filter?: string;
   brewery_filter: string;
   style_filter: string;
   set_mode: string;

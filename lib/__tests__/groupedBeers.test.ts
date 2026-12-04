@@ -239,4 +239,31 @@ describe('getGroupedBeers filter behavior', () => {
         expect(res.totalCount).toBe(0);
         expect(fromMock).not.toHaveBeenCalled();
     });
+
+    it('should apply country_filter to brewery_location and pass p_country_patterns to shop counts RPC', async () => {
+        await getGroupedBeers({
+            page: 1,
+            limit: 20,
+            sort: 'newest',
+            search: '',
+            shop: '',
+            min_abv: null,
+            max_abv: null,
+            min_ibu: null,
+            max_ibu: null,
+            min_rating: null,
+            style_filter: null,
+            stock_filter: 'in_stock',
+            product_type: null,
+            brewery_filter: null,
+            country_filter: 'Japan|Germany'
+        });
+
+        expect(orMock).toHaveBeenCalledWith(
+            'brewery_location.ilike.%Japan,brewery_location.ilike.%Germany'
+        );
+        expect(rpcMock).toHaveBeenCalledWith('get_filtered_shop_counts', expect.objectContaining({
+            p_country_patterns: ['%Japan', '%Germany']
+        }));
+    });
 });

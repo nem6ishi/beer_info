@@ -111,4 +111,17 @@ describe('GET /api/beers (Individual Display API Route Tests)', () => {
         expect(json.pagination.limit).toBe(100);
         expect(orMock).toHaveBeenCalledWith(expect.stringContaining('untappd_beer_name.ilike.%Red Grape 2026%'));
     });
+
+    it('should apply country_filter to brewery_location and pass p_country_patterns to shop counts RPC', async () => {
+        const req = new Request('http://localhost:3000/api/beers?country_filter=Japan%7CUnited%20Kingdom');
+        const res = await GET(req);
+
+        expect(res.status).toBe(200);
+        expect(orMock).toHaveBeenCalledWith(
+            'brewery_location.ilike.%Japan,brewery_location.ilike.%United Kingdom,brewery_location.ilike.%England,brewery_location.ilike.%Scotland,brewery_location.ilike.%Wales,brewery_location.ilike.%Northern Ireland,brewery_location.ilike.%UK'
+        );
+        expect(rpcMock).toHaveBeenCalledWith('get_filtered_shop_counts', expect.objectContaining({
+            p_country_patterns: ['%Japan', '%United Kingdom', '%England', '%Scotland', '%Wales', '%Northern Ireland', '%UK']
+        }));
+    });
 });

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { supabase } from '../../../lib/supabase'
+import { buildCountryOrFilter, getCountryLocationPatterns } from '../../../lib/countries'
 
 const BEER_INFO_VIEW_SELECT = 'url, name, price, price_value, image, stock_status, shop, first_seen, last_seen, untappd_url, untappd_enriched_at, product_type, is_set, untappd_beer_name, untappd_brewery_name, untappd_style, untappd_abv, untappd_ibu, untappd_rating, untappd_rating_count, untappd_image, brewery_location, brewery_type, brewery_logo, is_sale, sale_tag, expiry_notice, beer_name_en, beer_name_jp, brewery_name_en, brewery_name_jp';
 
@@ -25,6 +26,7 @@ export async function GET(request: Request) {
         const product_type = searchParams.get('product_type')
         const untappd_status = searchParams.get('untappd_status')
         const brewery_filter = searchParams.get('brewery_filter')
+        const country_filter = searchParams.get('country_filter')
         const days = searchParams.get('days')
         const only_sale = searchParams.get('only_sale')
 
@@ -82,6 +84,12 @@ export async function GET(request: Request) {
                 if (breweries.length > 0) q = q.in('untappd_brewery_name', breweries)
             }
 
+            if (country_filter) {
+                const countries = country_filter.normalize('NFC').split('|').map(s => s.trim()).filter(Boolean)
+                const countryOrFilter = buildCountryOrFilter(countries)
+                if (countryOrFilter) q = q.or(countryOrFilter)
+            }
+
             if (stock_filter === 'in_stock') {
                 q = q.eq('stock_status', 'In Stock')
             } else if (stock_filter === 'sold_out') {
@@ -126,8 +134,10 @@ export async function GET(request: Request) {
         const fetchShopCounts = async () => {
             const styles = style_filter ? style_filter.normalize('NFC').split('|').map(s => s.trim()).filter(Boolean) : null;
             const breweries = brewery_filter ? brewery_filter.normalize('NFC').split('|').map(s => s.trim()).filter(Boolean) : null;
+            const countries = country_filter ? country_filter.normalize('NFC').split('|').map(s => s.trim()).filter(Boolean) : [];
+            const countryPatterns = countries.length > 0 ? getCountryLocationPatterns(countries) : [];
 
-            return supabase.rpc('get_filtered_shop_counts', {
+            const baseRpcParams = {
                 search_query: search || null,
                 p_min_abv: min_abv ? parseFloat(min_abv) : null,
                 p_max_abv: max_abv ? parseFloat(max_abv) : null,
@@ -139,7 +149,17 @@ export async function GET(request: Request) {
                 p_brewery_filter: breweries && breweries.length > 0 ? breweries : null,
                 p_product_type: product_type || null,
                 p_untappd_status: untappd_status || null
-            });
+            };
+
+            if (countryPatterns.length > 0) {
+                const res = await supabase.rpc('get_filtered_shop_counts', {
+                    ...baseRpcParams,
+                    p_country_patterns: countryPatterns
+                });
+                if (!res.error) return res;
+            }
+
+            return supabase.rpc('get_filtered_shop_counts', baseRpcParams);
         }
 
         const [dataRes, countRes] = await Promise.all([

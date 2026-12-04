@@ -47,7 +47,7 @@ describe('GET /api/grouped-beers (API Route Handler Tests)', () => {
             totalCount: 0
         });
 
-        const req = new Request('http://localhost:3000/api/grouped-beers?search=Stout&sort=price_asc&page=2&limit=50&shop=BeerVolta&min_abv=6.0&style_filter=Stout&stock_filter=in_stock&only_sale=1');
+        const req = new Request('http://localhost:3000/api/grouped-beers?search=Stout&sort=price_asc&page=2&limit=50&shop=BeerVolta&min_abv=6.0&style_filter=Stout&stock_filter=in_stock&country_filter=Japan&only_sale=1');
         await GET(req);
 
         expect(getGroupedBeers).toHaveBeenCalledWith({
@@ -65,6 +65,7 @@ describe('GET /api/grouped-beers (API Route Handler Tests)', () => {
             stock_filter: 'in_stock',
             product_type: null,
             brewery_filter: null,
+            country_filter: 'Japan',
             untappd_status: null,
             days: null,
             only_sale: '1'
